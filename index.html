@@ -294,6 +294,289 @@ $("search").onclick = function () {
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; background: #000; color: #fff;
     font-family: -apple-system, "Hiragino Sans", sans-serif; }
+  #bg { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: -1;
+    background: #222 center / cover no-repeat; }
+  #bg:after { content: ""; position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,.25); }
+  body { padding: 20px; }
+  .top { display: flex; justify-content: flex-end; }
+  #gear { background: none; border: none; color: #ddd; font-size: 28px; padding: 4px 8px; }
+  .grid { display: flex; flex-wrap: wrap; gap: 20px; justify-content: center; }
+  .card { background: rgba(28,28,30,.62); border-radius: 28px; padding: 24px 32px; text-align: center;
+    -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+  .clock { width: 380px; }
+  .weather { width: 340px; }
+  .news { width: 760px; max-width: 100%; text-align: left; padding: 20px 28px; }
+  .music { width: 760px; max-width: 100%; padding: 16px; }
+  #time { font-size: 100px; font-weight: 200; letter-spacing: 2px; }
+  #date { font-size: 24px; color: #ddd; margin-top: 4px; }
+  #place { font-size: 20px; color: #ddd; }
+  #temp { font-size: 84px; font-weight: 200; margin: 6px 0; }
+  #desc { font-size: 26px; }
+  #sub { font-size: 18px; color: #ddd; margin-top: 6px; }
+  .news h3 { font-size: 18px; color: #ddd; font-weight: 500; margin-bottom: 8px; }
+  .nitem { display: block; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,.2);
+    font-size: 22px; line-height: 1.4; color: #fff; text-decoration: none; }
+  .nitem:last-child { border-bottom: none; }
+  .ntime { color: #64b5ff; font-size: 16px; margin-right: 10px; }
+  .frame { width: 100%; border: 0; border-radius: 16px; display: block; }
+  #spframe { height: 352px; background: #000; }
+  .hint { color: #ccc; font-size: 20px; padding: 40px 10px; }
+  .urlrow { display: flex; gap: 8px; margin-top: 12px; }
+  .urlrow input { flex: 1; min-width: 0; }
+  input[type=text] { font-size: 18px; padding: 8px; border-radius: 10px; border: none; }
+  button.b { font-size: 18px; padding: 8px 14px; border-radius: 10px;
+    border: none; background: #0a84ff; color: #fff; }
+  #panel { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,.85); align-items: center; justify-content: center; }
+  #panel.open { display: flex; }
+  .box { background: #2c2c2e; border-radius: 20px; padding: 28px; width: 460px;
+    max-height: 90%; overflow: auto; }
+  .box h2 { font-size: 22px; margin-bottom: 12px; }
+  .box h2.sp { margin-top: 24px; }
+  .box label { display: block; font-size: 20px; margin: 10px 0; }
+  .box input[type=text] { width: 100%; margin-top: 8px; }
+  .box button { font-size: 20px; padding: 10px 18px; margin: 12px 8px 0 0;
+    border-radius: 10px; border: none; background: #0a84ff; color: #fff; }
+  #results div { padding: 10px; border-bottom: 1px solid #444; font-size: 18px; }
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<div class="top"><button id="gear">⚙</button></div>
+
+<div class="grid">
+  <div class="card clock">
+    <div id="time">--:--</div>
+    <div id="date"></div>
+  </div>
+
+  <div class="card weather">
+    <div id="place">読み込み中…</div>
+    <div id="temp">--°</div>
+    <div id="desc"></div>
+    <div id="sub"></div>
+  </div>
+
+  <div class="card news">
+    <h3>NHKニュース 主要</h3>
+    <div id="newslist"><div class="hint" style="padding:20px 0">読み込み中…</div></div>
+  </div>
+
+  <div class="card music">
+    <div id="spwrap"></div>
+    <div class="urlrow">
+      <input type="text" id="surl" placeholder="SpotifyのURL(曲・アルバム・プレイリスト)">
+      <button class="b" id="splay">表示</button>
+    </div>
+  </div>
+</div>
+
+<div id="panel">
+  <div class="box">
+    <h2>天気の場所</h2>
+    <label><input type="radio" name="mode" value="geo"> 現在地を使う</label>
+    <label><input type="radio" name="mode" value="city"> 都市を指定</label>
+    <input type="text" id="q" placeholder="都市名(例: 大阪)">
+    <div id="results"></div>
+    <button id="search">検索</button>
+
+    <h2 class="sp">背景の写真</h2>
+    <label><input type="radio" name="bgmode" value="on"> 写真を表示する</label>
+    <label><input type="radio" name="bgmode" value="off"> 黒い背景にする</label>
+    <button id="bgnew">写真を変える</button>
+
+    <button id="close">保存して閉じる</button>
+  </div>
+</div>
+
+<script>
+function $(id) { return document.getElementById(id); }
+function pad(n) { return ("0" + n).slice(-2); }
+function load(key, def) {
+  try { var v = JSON.parse(localStorage.getItem(key)); return v === null ? def : v; }
+  catch (e) { return def; }
+}
+function store(key, v) { localStorage.setItem(key, JSON.stringify(v)); }
+
+// ---------- 背景の写真(Picsum・無料・登録不要) ----------
+function applyBg(newPhoto) {
+  var on = load("bgmode", "on") === "on";
+  var bg = $("bg");
+  if (!on) { bg.style.backgroundImage = "none"; bg.style.backgroundColor = "#000"; return; }
+  var seed = load("bgseed", 0);
+  var today = new Date().toDateString();
+  // 1日1回、または「写真を変える」を押したときに、新しい写真に替える
+  if (newPhoto || !seed || load("bgday", "") !== today) {
+    seed = Math.floor(Math.random() * 1000000) + 1;
+    store("bgseed", seed);
+    store("bgday", today);
+  }
+  bg.style.backgroundImage = "url(https://picsum.photos/seed/" + seed + "/1600/1200)";
+}
+applyBg(false);
+
+// ---------- 時計 ----------
+function tick() {
+  var d = new Date();
+  $("time").textContent = pad(d.getHours()) + ":" + pad(d.getMinutes());
+  var w = ["日","月","火","水","木","金","土"][d.getDay()];
+  $("date").textContent = (d.getMonth()+1) + "月" + d.getDate() + "日 (" + w + ")";
+}
+tick(); setInterval(tick, 1000);
+
+// ---------- 天気 ----------
+var settings = load("dash", { mode: "city", name: "東京", lat: 35.6895, lon: 139.6917 });
+var codes = {
+  0:"快晴",1:"晴れ",2:"一部くもり",3:"くもり",45:"霧",48:"霧",
+  51:"小雨",53:"小雨",55:"雨",61:"雨",63:"雨",65:"強い雨",
+  71:"雪",73:"雪",75:"大雪",80:"にわか雨",81:"にわか雨",82:"激しいにわか雨",
+  95:"雷雨",96:"雷雨",99:"雷雨"
+};
+function loadWeather(lat, lon, name) {
+  $("place").textContent = name;
+  var url = "https://api.open-meteo.com/v1/forecast?latitude=" + lat +
+    "&longitude=" + lon +
+    "&current=temperature_2m,weather_code" +
+    "&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
+    "&timezone=auto";
+  fetch(url).then(function (r) { return r.json(); }).then(function (j) {
+    var c = j.current, dd = j.daily;
+    $("temp").textContent = Math.round(c.temperature_2m) + "°";
+    $("desc").textContent = codes[c.weather_code] || "";
+    $("sub").textContent = "最高 " + Math.round(dd.temperature_2m_max[0]) + "° / 最低 " +
+      Math.round(dd.temperature_2m_min[0]) + "° ・ 降水確率 " +
+      dd.precipitation_probability_max[0] + "%";
+  }).catch(function () { $("desc").textContent = "天気を取得できませんでした"; });
+}
+function refresh() {
+  if (settings.mode === "geo" && navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(function (p) {
+      loadWeather(p.coords.latitude, p.coords.longitude, "現在地");
+    }, function () { $("place").textContent = "位置情報が許可されていません"; });
+  } else {
+    loadWeather(settings.lat, settings.lon, settings.name);
+  }
+}
+refresh();
+setInterval(refresh, 30 * 60 * 1000);
+
+// ---------- ニュース(NHK主要ニュース) ----------
+var NEWS_RSS = "https://www3.nhk.or.jp/rss/news/cat0.xml";
+var NEWS_COUNT = 5;
+function loadNews() {
+  var url = "https://api.rss2json.com/v1/api.json?rss_url=" + encodeURIComponent(NEWS_RSS);
+  fetch(url).then(function (r) { return r.json(); }).then(function (j) {
+    var box = $("newslist");
+    if (j.status !== "ok" || !j.items || !j.items.length) {
+      box.innerHTML = '<div class="hint" style="padding:20px 0">ニュースを取得できませんでした</div>';
+      return;
+    }
+    box.innerHTML = "";
+    for (var i = 0; i < j.items.length && i < NEWS_COUNT; i++) {
+      var it = j.items[i];
+      var a = document.createElement("a");
+      a.className = "nitem";
+      a.href = it.link;
+      a.target = "_blank";
+      var t = document.createElement("span");
+      t.className = "ntime";
+      t.textContent = (it.pubDate || "").slice(11, 16);
+      a.appendChild(t);
+      a.appendChild(document.createTextNode(it.title));
+      box.appendChild(a);
+    }
+  }).catch(function () {
+    $("newslist").innerHTML = '<div class="hint" style="padding:20px 0">ニュースを取得できませんでした</div>';
+  });
+}
+loadNews();
+setInterval(loadNews, 10 * 60 * 1000);
+
+// ---------- Spotify(埋め込み) ----------
+function parseSpotify(u) {
+  var m = u.match(/open\.spotify\.com\/(?:intl-[a-z]+\/)?(track|album|playlist|artist|episode|show)\/([A-Za-z0-9]+)/);
+  if (!m) return null;
+  return "https://open.spotify.com/embed/" + m[1] + "/" + m[2] + "?theme=0";
+}
+function showSpotify() {
+  var url = load("surl", "");
+  var wrap = $("spwrap");
+  var src = url ? parseSpotify(url) : null;
+  if (!src) {
+    wrap.innerHTML = '<div class="hint">SpotifyのURLを貼って「表示」を押してください</div>';
+    return;
+  }
+  wrap.innerHTML = '<iframe class="frame" id="spframe" src="' + src +
+    '" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"></iframe>';
+}
+$("splay").onclick = function () {
+  var u = $("surl").value;
+  if (!u) return;
+  if (!parseSpotify(u)) { alert("SpotifyのURLが読み取れませんでした"); return; }
+  store("surl", u);
+  showSpotify();
+};
+$("surl").value = load("surl", "");
+showSpotify();
+
+// ---------- 設定パネル ----------
+var panel = $("panel");
+$("gear").onclick = function () {
+  var r = document.getElementsByName("mode");
+  for (var i = 0; i < r.length; i++) r[i].checked = (r[i].value === settings.mode);
+  var b = document.getElementsByName("bgmode");
+  for (var k = 0; k < b.length; k++) b[k].checked = (b[k].value === load("bgmode", "on"));
+  panel.className = "open";
+};
+$("bgnew").onclick = function () {
+  store("bgmode", "on");
+  applyBg(true);
+};
+$("close").onclick = function () {
+  var r = document.getElementsByName("mode");
+  for (var i = 0; i < r.length; i++) if (r[i].checked) settings.mode = r[i].value;
+  store("dash", settings);
+  var b = document.getElementsByName("bgmode");
+  for (var k = 0; k < b.length; k++) if (b[k].checked) store("bgmode", b[k].value);
+  panel.className = "";
+  refresh(); applyBg(false);
+};
+$("search").onclick = function () {
+  var q = $("q").value;
+  if (!q) return;
+  var url = "https://geocoding-api.open-meteo.com/v1/search?count=5&language=ja&name=" +
+    encodeURIComponent(q);
+  fetch(url).then(function (r) { return r.json(); }).then(function (j) {
+    var box = $("results");
+    box.innerHTML = "";
+    (j.results || []).forEach(function (x) {
+      var div = document.createElement("div");
+      div.textContent = x.name + (x.admin1 ? " (" + x.admin1 + ")" : "");
+      div.onclick = function () {
+        settings = { mode: "city", name: x.name, lat: x.latitude, lon: x.longitude };
+        store("dash", settings); panel.className = ""; refresh();
+      };
+      box.appendChild(div);
+    });
+    if (!(j.results || []).length) box.textContent = "見つかりませんでした";
+  });
+};
+</script>
+</body>
+</html><!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ダッシュボード">
+<title>ダッシュボード</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #000; color: #fff;
+    font-family: -apple-system, "Hiragino Sans", sans-serif; }
   body { padding: 20px; }
   .top { display: flex; justify-content: flex-end; }
   #gear { background: none; border: none; color: #888; font-size: 28px; padding: 4px 8px; }
